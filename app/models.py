@@ -15,8 +15,9 @@ FaqAudience = Literal["all", "internal"]
 
 
 def normalize_identifier(value: str) -> str:
-    """Normalize an identifier without changing its meaning."""
-    return value.strip().upper()
+    """Normalize ASCII identifiers without folding Unicode lookalikes."""
+    stripped = value.strip()
+    return stripped.upper() if stripped.isascii() else stripped
 
 
 class SourceModel(BaseModel):

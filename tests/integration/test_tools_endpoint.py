@@ -50,6 +50,10 @@ def test_action_descriptions_state_which_roles_may_call_them(
     tools = {tool["name"]: tool for tool in client.get("/tools").json()["tools"]}
 
     assert "Only a teen or linked parent" in tools["reschedule_session"]["description"]
+    assert (
+        "30 December 2026 through 3 January 2027"
+        in (tools["reschedule_session"]["description"])
+    )
     assert "Only a teen or linked parent" in tools["escalate_to_coach"]["description"]
     assert "Any authorized teen" in tools["log_feedback"]["description"]
 

@@ -1,3 +1,5 @@
+import pytest
+from app.store import get_store
 from fastapi.testclient import TestClient
 
 
@@ -183,6 +185,91 @@ def test_same_datetime_is_refused(client: TestClient) -> None:
 
     assert body["ok"] is False
     assert body["error"]["code"] == "forbidden"
+
+
+@pytest.mark.parametrize(
+    "new_datetime",
+    [
+        "2026-12-30T17:30:00+05:30",
+        "2027-01-03T17:30:00+05:30",
+    ],
+)
+def test_winter_break_reschedule_is_refused(
+    client: TestClient,
+    new_datetime: str,
+) -> None:
+    before = get_store().read_state().sessions["S005"].start
+
+    body = call(client, "P014", "parent", "S005", new_datetime)
+
+    assert body["ok"] is False
+    assert body["error"]["code"] == "forbidden"
+    assert get_store().read_state().sessions["S005"].start == before
+    assert get_store().action_log_path.read_text(encoding="utf-8") == ""
+
+
+def test_the_day_after_winter_break_can_be_scheduled(client: TestClient) -> None:
+    body = call(
+        client,
+        "P014",
+        "parent",
+        "S005",
+        "2027-01-04T17:30:00+05:30",
+    )
+
+    assert body["ok"] is True
+    assert body["data"]["session"]["start"] == "2027-01-04T17:30:00+05:30"
+
+
+@pytest.mark.parametrize(
+    "new_datetime",
+    [
+        "9999-12-31T23:59:00+00:00",
+        "9999-12-31T23:59:00+05:30",
+    ],
+)
+def test_extreme_datetime_is_invalid_and_changes_nothing(
+    client: TestClient,
+    new_datetime: str,
+) -> None:
+    before = get_store().read_state().sessions["S005"].start
+
+    body = call(client, "P014", "parent", "S005", new_datetime)
+
+    assert body["ok"] is False
+    assert body["error"]["code"] == "invalid_request"
+    assert get_store().read_state().sessions["S005"].start == before
+    assert get_store().action_log_path.read_text(encoding="utf-8") == ""
+
+
+def test_fractional_seconds_are_preserved(client: TestClient) -> None:
+    body = call(
+        client,
+        "P014",
+        "parent",
+        "S005",
+        "2026-12-28T17:30:00.500000+05:30",
+    )
+
+    assert body["ok"] is True
+    assert body["data"]["session"]["start"] == ("2026-12-28T17:30:00.500000+05:30")
+
+
+def test_unicode_alias_does_not_reschedule_a_session(client: TestClient) -> None:
+    before = get_store().read_state().sessions["S005"].start
+
+    body = call(
+        client,
+        "P014",
+        "parent",
+        "\u017f005",
+        "2026-12-28T17:30:00+05:30",
+    )
+
+    assert body["ok"] is False
+    assert body["error"]["code"] == "forbidden"
+    assert get_store().read_state().sessions["S005"].start == before
+    assert get_store().action_log_path.read_text(encoding="utf-8") == ""
 
 
 def test_conflict_with_another_student_session_is_refused(

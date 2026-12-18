@@ -7,19 +7,20 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, StrictStr
 
 from app.errors import InvalidRequest
+from app.models import normalize_identifier
 from app.policy import Caller, require_access
 from app.registry import ToolDefinition
 from app.services.dates import parse_iso_date, parse_progress_date
 from app.services.progress import progress_entries
 from app.store import Store
 from app.tools.descriptions import ERROR_RECOVERY
-from app.tools.validation import parse_args
+from app.tools.validation import Identifier, parse_args
 
 
 class GetProgressArgs(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    student_id: StrictStr = Field(max_length=64)
+    student_id: Identifier
     from_date: StrictStr | None = Field(default=None, alias="from", max_length=10)
     to_date: StrictStr | None = Field(default=None, alias="to", max_length=10)
 
@@ -38,8 +39,8 @@ def get_progress(store: Store, caller: Caller, args: dict[str, Any]) -> dict[str
         raise InvalidRequest("from must be on or before to.")
 
     state = store.read_state()
-    require_access(state, caller, parsed.student_id)
-    student_id = parsed.student_id.strip().upper()
+    student_id = normalize_identifier(parsed.student_id)
+    require_access(state, caller, student_id)
     logs = progress_entries(state.progress_logs, student_id, from_date, to_date)
     return {
         "entries": [

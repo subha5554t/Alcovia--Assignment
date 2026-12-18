@@ -29,13 +29,20 @@ class ListStudentsArgs(BaseModel):
         return stripped
 
 
+def _normalized_name(value: str) -> str:
+    """Collapse whitespace and case for matching while preserving source output."""
+    return " ".join(value.split()).casefold()
+
+
 def list_students(store: Store, caller: Caller, args: dict[str, Any]) -> dict[str, Any]:
     """List only students visible to the caller."""
     parsed = parse_args(ListStudentsArgs, args)
     students = scoped_students(store.read_state(), caller)
     if parsed.name is not None:
-        query = parsed.name.casefold()
-        students = [student for student in students if query in student.name.casefold()]
+        query = _normalized_name(parsed.name)
+        students = [
+            student for student in students if query in _normalized_name(student.name)
+        ]
     return {
         "students": [
             {

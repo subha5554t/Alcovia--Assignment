@@ -4,20 +4,21 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr
+from pydantic import BaseModel, ConfigDict
 
+from app.models import normalize_identifier
 from app.policy import Caller, can_view_internal, require_access
 from app.registry import ToolDefinition
 from app.services.sessions import session_response, sessions_for_student
 from app.store import Store
 from app.tools.descriptions import ERROR_RECOVERY
-from app.tools.validation import parse_args
+from app.tools.validation import Identifier, parse_args
 
 
 class ListSessionsArgs(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    student_id: StrictStr = Field(max_length=64)
+    student_id: Identifier
     status: Literal["upcoming", "past"] | None = None
 
 
@@ -25,8 +26,8 @@ def list_sessions(store: Store, caller: Caller, args: dict[str, Any]) -> dict[st
     """List an authorized student's sessions in chronological order."""
     parsed = parse_args(ListSessionsArgs, args)
     state = store.read_state()
-    require_access(state, caller, parsed.student_id)
-    student_id = parsed.student_id.strip().upper()
+    student_id = normalize_identifier(parsed.student_id)
+    require_access(state, caller, student_id)
     sessions = sessions_for_student(
         list(state.sessions.values()),
         student_id,

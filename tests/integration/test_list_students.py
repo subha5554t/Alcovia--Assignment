@@ -88,6 +88,25 @@ def test_name_filter_matches_case_and_whitespace_insensitively(
     assert [student["student_id"] for student in body["data"]["students"]] == ["ST001"]
 
 
+def test_name_filter_collapses_internal_whitespace(client: TestClient) -> None:
+    body = call(client, "P011", "parent", name="aarav   khanna")
+
+    assert body == {
+        "ok": True,
+        "data": {
+            "students": [
+                {
+                    "student_id": "ST011",
+                    "name": " aarav khanna",
+                    "grade": 11,
+                    "coach_id": "C02",
+                    "status": "active",
+                }
+            ]
+        },
+    }
+
+
 def test_list_students_never_exposes_phone_numbers(client: TestClient) -> None:
     body = call(client, "P001", "parent")
 

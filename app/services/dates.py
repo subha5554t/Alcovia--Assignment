@@ -8,8 +8,9 @@ IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def canonical_datetime(value: datetime) -> str:
-    """Return an ISO datetime in the programme timezone."""
-    return value.astimezone(IST).isoformat(timespec="seconds")
+    """Return an ISO datetime in the programme timezone without losing precision."""
+    timespec = "microseconds" if value.microsecond else "seconds"
+    return value.astimezone(IST).isoformat(timespec=timespec)
 
 
 def parse_iso_date(value: str, field_name: str) -> date:

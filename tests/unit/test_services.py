@@ -19,6 +19,12 @@ def test_canonical_datetime_uses_ist() -> None:
     assert canonical_datetime(value) == "2026-12-21T11:30:00+05:30"
 
 
+def test_canonical_datetime_preserves_fractional_seconds() -> None:
+    value = datetime.fromisoformat("2026-12-28T17:30:00.500000+05:30")
+
+    assert canonical_datetime(value) == "2026-12-28T17:30:00.500000+05:30"
+
+
 def test_parse_iso_date_rejects_a_noncanonical_format() -> None:
     with pytest.raises(ValueError, match="YYYY-MM-DD"):
         parse_iso_date("20261201", "from")

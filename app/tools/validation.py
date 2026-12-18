@@ -2,13 +2,28 @@
 
 from __future__ import annotations
 
-from typing import TypeVar
+from typing import Annotated, TypeVar
 
-from pydantic import BaseModel, ValidationError
+from pydantic import AfterValidator, BaseModel, Field, StrictStr, ValidationError
 
 from app.errors import InvalidRequest
 
 ArgsT = TypeVar("ArgsT", bound=BaseModel)
+
+
+def _nonblank_identifier(value: str) -> str:
+    """Trim an identifier and reject a value that contains only whitespace."""
+    stripped = value.strip()
+    if not stripped:
+        raise ValueError("identifier cannot be blank")
+    return stripped
+
+
+Identifier = Annotated[
+    StrictStr,
+    Field(min_length=1, max_length=64),
+    AfterValidator(_nonblank_identifier),
+]
 
 
 def parse_args(model: type[ArgsT], args: dict[str, object]) -> ArgsT:

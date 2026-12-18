@@ -1,3 +1,5 @@
+import pytest
+from app.store import get_store
 from fastapi.testclient import TestClient
 
 
@@ -70,6 +72,38 @@ def test_unknown_role_is_rejected(client: TestClient) -> None:
     assert response.json()["error"]["code"] == "invalid_request"
 
 
+@pytest.mark.parametrize(
+    ("tool", "args"),
+    [
+        ("get_roadmap", {"student_id": "   "}),
+        ("list_sessions", {"student_id": ""}),
+        ("get_progress", {"student_id": " "}),
+        (
+            "reschedule_session",
+            {"session_id": " ", "new_datetime": "2026-12-28T17:30:00+05:30"},
+        ),
+        (
+            "escalate_to_coach",
+            {"student_id": " ", "reason": "help", "summary": "details"},
+        ),
+        ("log_feedback", {"student_id": " ", "text": "feedback"}),
+    ],
+)
+def test_blank_required_identifier_is_invalid_request(
+    client: TestClient,
+    tool: str,
+    args: dict[str, object],
+) -> None:
+    response = client.post(
+        f"/tools/{tool}",
+        json={"caller_id": "ST001", "role": "teen", "args": args},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["error"]["code"] == "invalid_request"
+    assert get_store().action_log_path.read_text(encoding="utf-8") == ""
+
+
 def test_unicode_id_does_not_match_another_student(client: TestClient) -> None:
     response = client.post(
         "/tools/get_roadmap",
@@ -81,6 +115,25 @@ def test_unicode_id_does_not_match_another_student(client: TestClient) -> None:
     )
 
     assert response.json()["error"]["code"] == "forbidden"
+
+
+def test_unicode_alias_does_not_create_an_escalation(client: TestClient) -> None:
+    response = client.post(
+        "/tools/escalate_to_coach",
+        json={
+            "caller_id": "ST001",
+            "role": "teen",
+            "args": {
+                "student_id": "\u017ft001",
+                "reason": "help",
+                "summary": "details",
+            },
+        },
+    )
+
+    assert response.json()["error"]["code"] == "forbidden"
+    assert get_store().read_state().tasks == []
+    assert get_store().action_log_path.read_text(encoding="utf-8") == ""
 
 
 def test_whitespace_around_a_valid_id_is_normalized(client: TestClient) -> None:
