@@ -36,6 +36,8 @@ def parse_progress_date(value: str) -> date:
 
 def parse_aware_datetime(value: str, field_name: str) -> datetime:
     """Parse an ISO datetime and reject a missing timezone offset."""
+    if "T" not in value:
+        raise ValueError(f"{field_name} must be a valid ISO datetime")
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError as error:

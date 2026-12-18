@@ -7,6 +7,11 @@ from app.registry import TOOL_REGISTRY, register_tool
 
 def register_all_tools() -> None:
     """Register every tool exactly once."""
+    from app.tools.actions import (
+        ESCALATE_TOOL,
+        FEEDBACK_TOOL,
+        RESCHEDULE_TOOL,
+    )
     from app.tools.faqs import TOOL as FAQ_TOOL
     from app.tools.progress import TOOL as PROGRESS_TOOL
     from app.tools.roadmaps import TOOL as ROADMAP_TOOL
@@ -19,6 +24,9 @@ def register_all_tools() -> None:
         SESSIONS_TOOL,
         PROGRESS_TOOL,
         FAQ_TOOL,
+        RESCHEDULE_TOOL,
+        ESCALATE_TOOL,
+        FEEDBACK_TOOL,
     ):
         if definition.name not in TOOL_REGISTRY:
             register_tool(definition)
