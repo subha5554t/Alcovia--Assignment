@@ -1,4 +1,3 @@
-from app.registry import TOOL_REGISTRY, ToolDefinition
 from fastapi.testclient import TestClient
 
 
@@ -51,19 +50,9 @@ def test_wrong_caller_id_type_is_rejected(client: TestClient) -> None:
     assert response.json()["error"]["code"] == "invalid_request"
 
 
-def test_role_spoofing_returns_forbidden(client: TestClient, monkeypatch) -> None:
-    monkeypatch.setitem(
-        TOOL_REGISTRY,
-        "role_test",
-        ToolDefinition(
-            name="role_test",
-            description="test",
-            input_schema={"type": "object"},
-            handler=lambda _store, _caller, _args: {},
-        ),
-    )
+def test_role_spoofing_returns_forbidden(client: TestClient) -> None:
     response = client.post(
-        "/tools/role_test",
+        "/tools/list_students",
         json={"caller_id": "P001", "role": "coach", "args": {}},
     )
 

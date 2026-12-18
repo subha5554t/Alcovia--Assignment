@@ -11,6 +11,7 @@ from app.policy import Caller, visible_faqs
 from app.registry import ToolDefinition
 from app.services.faq_search import has_meaningful_terms, search_faqs
 from app.store import Store
+from app.tools.descriptions import ERROR_RECOVERY
 from app.tools.validation import parse_args
 
 
@@ -53,16 +54,13 @@ def search_faq_tool(
 TOOL = ToolDefinition(
     name="search_faqs",
     description=(
-        "Search programme FAQs for general programme guidance. Results include the "
-        "last-updated date and may contain conflicting answers; do not treat a result "
-        "as a private student fact. Internal operational FAQs are only visible to "
-        "coaches."
+        "Search programme FAQs for general guidance such as sessions, refunds, "
+        "workshops, or programme rules. Use this for general programme questions, "
+        "not for private student records. Results include last_updated, and "
+        "conflicting FAQs may both appear; explain the conflict rather than choosing "
+        "an unsupported answer. Internal operational FAQs are visible only to "
+        "coaches. Do not use this to record feedback. " + ERROR_RECOVERY
     ),
-    input_schema={
-        "type": "object",
-        "properties": {"query": {"type": "string", "maxLength": 200}},
-        "required": ["query"],
-        "additionalProperties": False,
-    },
+    args_model=SearchFaqsArgs,
     handler=search_faq_tool,
 )

@@ -12,6 +12,7 @@ from app.registry import ToolDefinition
 from app.services.dates import parse_iso_date, parse_progress_date
 from app.services.progress import progress_entries
 from app.store import Store
+from app.tools.descriptions import ERROR_RECOVERY
 from app.tools.validation import parse_args
 
 
@@ -56,19 +57,11 @@ def get_progress(store: Store, caller: Caller, args: dict[str, Any]) -> dict[str
 TOOL = ToolDefinition(
     name="get_progress",
     description=(
-        "Get a student's dated progress entries. Both from and to are optional, "
-        "inclusive YYYY-MM-DD dates; omit both for all entries. Use for progress-log "
-        "questions, not roadmap milestones."
+        "Get one authorized student's dated progress entries. Use for progress-log "
+        "questions, not roadmap milestones or session summaries. The optional from "
+        "and to arguments are inclusive YYYY-MM-DD dates; omit both for all entries. "
+        "Entries are returned oldest first. " + ERROR_RECOVERY
     ),
-    input_schema={
-        "type": "object",
-        "properties": {
-            "student_id": {"type": "string"},
-            "from": {"type": "string", "format": "date"},
-            "to": {"type": "string", "format": "date"},
-        },
-        "required": ["student_id"],
-        "additionalProperties": False,
-    },
+    args_model=GetProgressArgs,
     handler=get_progress,
 )

@@ -13,6 +13,7 @@ from app.policy import resolve_caller
 from app.registry import TOOL_REGISTRY, get_tool
 from app.store import get_store
 from app.tools import register_all_tools
+from app.tools.validation import parse_args
 
 router = APIRouter()
 register_all_tools()
@@ -36,6 +37,7 @@ def call_tool(tool_name: str, payload: ToolRequest) -> dict[str, Any]:
         raise NotFound("The requested tool does not exist.")
     store = get_store()
     caller = resolve_caller(store.read_state(), payload.caller_id, payload.role)
+    parse_args(definition.args_model, payload.args)
     data = definition.handler(store, caller, payload.args)
     return {"ok": True, "data": data}
 

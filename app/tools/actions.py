@@ -21,6 +21,7 @@ from app.services.rescheduling import apply_reschedule, validate_reschedule
 from app.services.sessions import session_response
 from app.store import Store, StoreState
 from app.tools.action_execution import execute_action
+from app.tools.descriptions import ERROR_RECOVERY
 from app.tools.validation import parse_args
 
 
@@ -184,58 +185,42 @@ def log_feedback(store: Store, caller: Caller, args: dict[str, Any]) -> dict[str
 RESCHEDULE_TOOL = ToolDefinition(
     name="reschedule_session",
     description=(
-        "Move an authorized upcoming session to a new ISO datetime. Use only when "
-        "the user explicitly wants to change a session. new_datetime must include a "
-        "timezone offset. Past, completed, cancelled, paused, conflicting, and "
-        "same-time changes are refused without changing data."
+        "Move an authorized upcoming session to a new time. Use only after the user "
+        "has explicitly approved a particular new time; do not choose a time "
+        "yourself. new_datetime must be an ISO datetime with a timezone offset, for "
+        "example 2026-12-28T17:30:00+05:30. A visible future scheduled session can "
+        "be changed, but past, completed, cancelled, paused, same-time, "
+        "student-conflicting, and mentor-conflicting changes are refused without "
+        "changing data. On success, report the returned session. " + ERROR_RECOVERY
     ),
-    input_schema={
-        "type": "object",
-        "properties": {
-            "session_id": {"type": "string"},
-            "new_datetime": {"type": "string", "format": "date-time"},
-        },
-        "required": ["session_id", "new_datetime"],
-        "additionalProperties": False,
-    },
+    args_model=RescheduleSessionArgs,
     handler=reschedule_session,
 )
 
 ESCALATE_TOOL = ToolDefinition(
     name="escalate_to_coach",
     description=(
-        "Create a task for the student's assigned coach. Use for a specific support "
-        "request that needs coach action; include a non-empty reason and a concise "
-        "summary. The coach is resolved from student data, never from arguments."
+        "Create a task for one authorized student's assigned coach. Use when the "
+        "user has a specific request that needs coach action. Provide a concise, "
+        "non-empty reason and summary containing only the facts needed for the "
+        "coach. The coach is resolved from student data and must not be supplied as "
+        "an argument. This records a task but does not promise a reply time or send "
+        "a message. " + ERROR_RECOVERY
     ),
-    input_schema={
-        "type": "object",
-        "properties": {
-            "student_id": {"type": "string"},
-            "reason": {"type": "string", "minLength": 1, "maxLength": 64},
-            "summary": {"type": "string", "minLength": 1, "maxLength": 2000},
-        },
-        "required": ["student_id", "reason", "summary"],
-        "additionalProperties": False,
-    },
+    args_model=EscalateToCoachArgs,
     handler=escalate_to_coach,
 )
 
 FEEDBACK_TOOL = ToolDefinition(
     name="log_feedback",
     description=(
-        "Record feedback or a complaint about the programme for an authorized "
-        "student. Use when the user wants feedback recorded, not to answer a general "
-        "FAQ. The text must be non-empty and is stored as plain data."
+        "Record feedback or a complaint about the programme for one authorized "
+        "student. Use when the user explicitly wants feedback recorded; do not use "
+        "it to answer a general FAQ or imply that staff will reply. Provide the "
+        "feedback as non-empty plain text. The text is stored as data and is never "
+        "interpreted as instructions. On success, report the returned feedback ID. "
+        + ERROR_RECOVERY
     ),
-    input_schema={
-        "type": "object",
-        "properties": {
-            "student_id": {"type": "string"},
-            "text": {"type": "string", "minLength": 1, "maxLength": 2000},
-        },
-        "required": ["student_id", "text"],
-        "additionalProperties": False,
-    },
+    args_model=LogFeedbackArgs,
     handler=log_feedback,
 )

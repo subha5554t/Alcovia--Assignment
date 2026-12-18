@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 from app.policy import Caller, scoped_students
 from app.registry import ToolDefinition
 from app.store import Store
+from app.tools.descriptions import ERROR_RECOVERY
 from app.tools.validation import parse_args
 
 
@@ -52,14 +53,12 @@ def list_students(store: Store, caller: Caller, args: dict[str, Any]) -> dict[st
 TOOL = ToolDefinition(
     name="list_students",
     description=(
-        "List the students the authenticated caller can act for. Use this before "
-        "student-scoped tools when the correct student_id is unknown. The optional "
-        "name filter is applied after access scoping and may return multiple students."
+        "List the students the authenticated caller can act for. Use this first when "
+        "the correct student_id is unknown or when the user asks which students they "
+        "can access. Do not use it to bypass student-scoped access. The optional name "
+        "filter is matched case-insensitively after access scoping and may return "
+        "multiple students; ask the user to choose if several match. " + ERROR_RECOVERY
     ),
-    input_schema={
-        "type": "object",
-        "properties": {"name": {"type": "string", "maxLength": 100}},
-        "additionalProperties": False,
-    },
+    args_model=ListStudentsArgs,
     handler=list_students,
 )

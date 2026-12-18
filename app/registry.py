@@ -6,6 +6,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from pydantic import BaseModel
+
 from app.policy import Caller
 from app.store import Store
 
@@ -14,12 +16,19 @@ ToolHandler = Callable[[Store, Caller, dict[str, Any]], dict[str, Any]]
 
 @dataclass(frozen=True)
 class ToolDefinition:
-    """Metadata and handler for one public tool."""
+    """Metadata, argument model, and handler for one public tool."""
 
     name: str
     description: str
-    input_schema: dict[str, Any]
+    args_model: type[BaseModel]
     handler: ToolHandler
+
+    @property
+    def input_schema(self) -> dict[str, Any]:
+        """Return the JSON schema generated from the handler's argument model."""
+        schema = self.args_model.model_json_schema()
+        schema.pop("title", None)
+        return schema
 
 
 TOOL_REGISTRY: dict[str, ToolDefinition] = {}

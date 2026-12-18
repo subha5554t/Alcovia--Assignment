@@ -10,6 +10,7 @@ from app.errors import NotFound
 from app.policy import Caller, require_access
 from app.registry import ToolDefinition
 from app.store import Store
+from app.tools.descriptions import ERROR_RECOVERY
 from app.tools.validation import parse_args
 
 
@@ -33,15 +34,11 @@ def get_roadmap(store: Store, caller: Caller, args: dict[str, Any]) -> dict[str,
 TOOL = ToolDefinition(
     name="get_roadmap",
     description=(
-        "Get a student's roadmap goals and milestones with their statuses and due "
-        "dates. Use for roadmap progress questions, not for session or progress-log "
-        "questions."
+        "Get one authorized student's roadmap goals and milestones, including status "
+        "and due date. Use for questions about roadmap goals or milestone completion. "
+        "Do not use it for mentor sessions or dated progress-log entries. "
+        + ERROR_RECOVERY
     ),
-    input_schema={
-        "type": "object",
-        "properties": {"student_id": {"type": "string"}},
-        "required": ["student_id"],
-        "additionalProperties": False,
-    },
+    args_model=GetRoadmapArgs,
     handler=get_roadmap,
 )
