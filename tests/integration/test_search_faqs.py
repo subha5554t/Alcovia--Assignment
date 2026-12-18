@@ -166,6 +166,101 @@ def test_contextual_query_returns_only_the_directly_supporting_faq(
     assert [result["faq_id"] for result in body["data"]["results"]] == expected_ids
 
 
+@pytest.mark.parametrize(
+    ("query", "expected_ids"),
+    [
+        ("How much time is the programme?", ["F001"]),
+        ("How much time is a coach check-in?", ["F004"]),
+        ("How many reschedules can I make?", ["F017", "F002"]),
+        ("How many times can I reschedule per month?", ["F017", "F002"]),
+        ("Does a missed session count?", ["F005"]),
+        ("Who do I ask to change my mentor?", ["F010"]),
+        ("Who receives a certificate?", ["F023"]),
+        ("What is a personal roadmap?", ["F012"]),
+        ("Which parents receive progress reports?", ["F007"]),
+        ("After every check-in, how often is progress updated?", ["F013"]),
+        ("Time taken to change my mentor", ["F010"]),
+        ("How many workshops are there?", ["F009"]),
+        ("How many reschedules are allowed?", ["F017", "F002"]),
+        ("How many times can I reschedule?", ["F017", "F002"]),
+        ("Programme pause limit", ["F011"]),
+        ("Who gets a certificate?", ["F023"]),
+        ("When can I pay?", ["F014"]),
+        ("When are payments made?", ["F014"]),
+        ("How often is progress logged?", ["F013"]),
+        ("Can a parent contact their coach?", ["F006"]),
+    ],
+)
+def test_source_backed_natural_paraphrases_are_retrieved(
+    client: TestClient,
+    query: str,
+    expected_ids: list[str],
+) -> None:
+    body = call(client, "ST001", "teen", query)
+
+    assert [result["faq_id"] for result in body["data"]["results"]] == expected_ids
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Does a coach reschedule a session?",
+        "Does a student log progress?",
+        "Does a student receive a progress report?",
+        "How much time does rescheduling take?",
+        "Can I see the data of my coach?",
+        "Can I access the data of my mentor?",
+        "Who can see the data of my coach?",
+        "How often is progress updated on the roadmap?",
+        "Are milestones updated after each check-in?",
+        "Is the roadmap updated after each check-in?",
+        "Can I make a change to my coach?",
+        "Can a student make a change to my coach?",
+        "Who can see parent data?",
+        "Can I see parent data?",
+        "Can parents update progress?",
+        "Can I change coaches?",
+        "Can I change my mentors?",
+        "Who has sent the progress report?",
+        "How long does a refund take?",
+        "How long does it take to get a refund?",
+    ],
+)
+def test_contradictory_or_unsupported_paraphrases_return_no_guess(
+    client: TestClient,
+    query: str,
+) -> None:
+    body = call(client, "ST001", "teen", query)
+
+    assert body == {"ok": True, "data": {"results": []}}
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_ids"),
+    [
+        ("Maximum retention discount", ["F020"]),
+        ("How many working days to resolve escalation", ["F021"]),
+        ("Who can offer a retention discount?", ["F020"]),
+    ],
+)
+def test_coach_can_retrieve_source_backed_internal_paraphrases(
+    client: TestClient,
+    query: str,
+    expected_ids: list[str],
+) -> None:
+    body = call(client, "C01", "coach", query)
+
+    assert [result["faq_id"] for result in body["data"]["results"]] == expected_ids
+
+
+def test_coach_role_does_not_override_internal_faq_actor_rules(
+    client: TestClient,
+) -> None:
+    body = call(client, "C01", "coach", "Can a parent offer a retention discount?")
+
+    assert body == {"ok": True, "data": {"results": []}}
+
+
 def test_query_with_no_supported_answer_returns_no_similar_looking_faq(
     client: TestClient,
 ) -> None:

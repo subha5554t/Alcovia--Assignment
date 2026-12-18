@@ -13,6 +13,7 @@ _COUNT_TARGET_TERMS = {
     "day",
     "hour",
     "limit",
+    "maximum",
     "minute",
     "month",
     "pause",
@@ -74,6 +75,7 @@ CONTEXT_TERMS = {"coach", "parent", "student"}
 GENERIC_TOPIC_TERMS = {"session"}
 TOKEN_ALIASES = {
     "access": "visible",
+    "allowed": "allow",
     "acknowledge": "acknowledge",
     "acknowledged": "acknowledge",
     "annual": "year",
@@ -83,6 +85,9 @@ TOKEN_ALIASES = {
     "doe": "do",
     "frequent": "often",
     "frequently": "often",
+    "every": "each",
+    "logged": "log",
+    "made": "make",
     "max": "limit",
     "misse": "miss",
     "missed": "miss",
@@ -106,6 +111,7 @@ TOKEN_ALIASES = {
     "rule": "policy",
     "see": "visible",
     "sent": "receive",
+    "taken": "take",
     "response": "reply",
     "tracked": "track",
     "update": "updated",
@@ -116,6 +122,7 @@ TOKEN_ALIASES = {
     "yearly": "year",
 }
 INTENT_LEXICAL_TERMS = {
+    "allow",
     "count",
     "deadline",
     "duration",
@@ -196,6 +203,7 @@ _COUNT_PAUSE_ANSWER_PATTERN = re.compile(r"\bonce a\s+(?:month|year)\b")
 _COUNT_WORKSHOP_ANSWER_PATTERN = re.compile(
     r"\bsecond\s+and\s+fourth\s+\w+\s+of\s+each\s+month\b"
 )
+_COUNT_RETENTION_ANSWER_PATTERN = re.compile(r"\bup to\s+\d+(?:\.\d+)?%\s+off\b")
 
 
 def _stem_token(token: str) -> str:
@@ -237,11 +245,21 @@ def _count_target(query: str) -> str | None:
     )
     if not match:
         return None
+    raw_words = match.group(1).split()
+    if raw_words and raw_words[0] == "working":
+        raw_words = raw_words[1:]
+    if not raw_words:
+        return None
     words = [
-        TOKEN_ALIASES.get(_stem_token(word), _stem_token(word))
-        for word in match.group(1).split()
+        TOKEN_ALIASES.get(_stem_token(word), _stem_token(word)) for word in raw_words
     ]
-    if words and words[0] in _COUNT_TARGET_TERMS:
+    if words[0] == "time":
+        if "reschedule" in normalized:
+            return "reschedule"
+        if re.search(r"\bprogramme\b.*\bpaused?\b", normalized):
+            return "pause"
+        return "time"
+    if words[0] in _COUNT_TARGET_TERMS:
         return words[0]
     if len(words) > 1 and words[0] == "programme" and words[1] == "pause":
         return "pause"
@@ -259,6 +277,7 @@ def _count_subjects(
     count_context = terms & {
         "count",
         "frequency",
+        "limit",
         "many",
         "maximum",
         "number",
@@ -267,17 +286,16 @@ def _count_subjects(
     if target == "student":
         return subjects
     if target == "session" and (
-        terms & {"count", "limit", "maximum", "month", "number", "reschedule"}
-        or "per month" in normalized
+        terms & {"limit", "maximum", "month", "reschedule"} or "per month" in normalized
     ):
         subjects.add("count_session")
     if target == "reschedule" and (
-        terms & {"count", "limit", "maximum", "month", "number"}
+        terms & {"allow", "count", "limit", "many", "maximum", "month", "number"}
         or "per month" in normalized
     ):
         subjects.add("count_session")
     if target == "workshop" and (
-        terms & {"count", "maximum", "month", "number"}
+        terms & {"count", "many", "maximum", "month", "number"}
         or "each month" in normalized
         or "per month" in normalized
     ):
@@ -294,7 +312,13 @@ def _count_subjects(
             "reschedule",
         }:
             subjects.add("count_session")
-        if "reschedule" in terms and terms & {"limit", "maximum", "month"}:
+        if "reschedule" in terms and terms & {
+            "allow",
+            "limit",
+            "many",
+            "maximum",
+            "month",
+        }:
             subjects.add("count_session")
         if {"programme", "pause"} <= terms and (
             count_context or terms & {"month", "year"}
@@ -302,20 +326,27 @@ def _count_subjects(
             subjects.add("count_pause")
         if "workshop" in terms and "month" in terms:
             subjects.add("count_workshop")
+        if "retention" in terms and count_context:
+            subjects.add("count_retention")
     return subjects
 
 
 def _query_intent(query: str, terms: set[str]) -> str | None:
     """Infer the question's count, frequency, identity, timing, or duration intent."""
     normalized = _normalized_words(query)
-    if re.search(r"\bwho\s+sent\b", normalized) or re.search(
+    if re.search(r"\bwho\s+(?:(?:has|have)\s+)?sent\b", normalized) or re.search(
         r"\bwho\s+should\s+wait\b", normalized
     ):
         return "unsupported"
     if "who is my" in normalized:
         return "unsupported"
-    if normalized.startswith("who ") or (
-        "visible" in terms and normalized.startswith("which ")
+    if (
+        normalized.startswith("who ")
+        or (
+            normalized.startswith("which ")
+            and re.search(r"\b(?:students|parents|coaches|mentors)\b", normalized)
+        )
+        or ("visible" in terms and normalized.startswith("which "))
     ):
         return "identity"
     if "deadline" in terms:
@@ -326,12 +357,16 @@ def _query_intent(query: str, terms: set[str]) -> str | None:
     count_subjects = _count_subjects(query, terms, count_target)
     if count_target == "time":
         return "frequency"
+    count_predicate = bool(
+        re.search(r"\b(?:does|do)\b.*\bcount\b", normalized)
+    ) and not re.search(r"\b(?:how many|number of|count of)\b", normalized)
     if (
         "how many" in normalized
         or "number of" in normalized
         or "count of" in normalized
-        or re.search(r"\bcount\b", normalized)
+        or (re.search(r"\bcount\b", normalized) and not count_predicate)
         or "limit" in terms
+        or "maximum" in terms
         or {"session", "month"} <= terms
         or {"reschedule", "month"} <= terms
         or {"workshop", "month"} <= terms
@@ -343,7 +378,12 @@ def _query_intent(query: str, terms: set[str]) -> str | None:
         return "count" if count_subjects else "frequency"
     if count_subjects and terms & {"month", "year"}:
         return "count"
-    if "how long" in normalized or terms & {"duration", "length", "long"}:
+    if (
+        "how long" in normalized
+        or "how much time" in normalized
+        or re.search(r"\btime\s+taken\b", normalized)
+        or terms & {"duration", "length", "long"}
+    ):
         return "duration"
     if terms & {"period", "window"} and terms & {"refund", "reschedule"}:
         return "duration"
@@ -396,6 +436,8 @@ def _faq_intents(faq: Faq) -> set[str]:
         intents.update({"count", "count_pause"})
     if _COUNT_WORKSHOP_ANSWER_PATTERN.search(answer):
         intents.update({"count", "count_workshop"})
+    if _COUNT_RETENTION_ANSWER_PATTERN.search(answer):
+        intents.update({"count", "count_retention"})
     if _FREQUENCY_ANSWER_PATTERN.search(answer):
         intents.add("frequency")
     return intents
@@ -423,8 +465,9 @@ def _extract_subjects(terms: set[str], *, broad: bool) -> set[str]:
         subjects.add("mentor_session")
     if "checkin" in terms and (broad or "coach" in terms):
         subjects.add("coach_checkin")
+    if "coach" in terms and "contact" in terms:
+        subjects.add("coach_contact")
     if "coach" in terms and terms & {
-        "contact",
         "deadline",
         "message",
         "reply",
@@ -478,6 +521,13 @@ def _faq_subject_tags(faq: Faq) -> set[str]:
     subjects = _extract_subjects(question_terms, broad=False)
     if {"coach", "checkin"} <= answer_terms:
         subjects.add("coach_checkin")
+    if "coach" in answer_terms and answer_terms & {
+        "deadline",
+        "message",
+        "reply",
+        "respond",
+    }:
+        subjects.add("coach_reply")
     if {"milestone", "updated"} <= answer_terms:
         subjects.add("milestone_update")
     if "app" in question_terms and answer_terms & {"download", "link"}:
@@ -505,6 +555,8 @@ def _faq_count_subjects(faq: Faq) -> set[str]:
         subjects.add("count_pause")
     if _COUNT_WORKSHOP_ANSWER_PATTERN.search(answer):
         subjects.add("count_workshop")
+    if _COUNT_RETENTION_ANSWER_PATTERN.search(answer):
+        subjects.add("count_retention")
     return subjects
 
 
@@ -549,6 +601,8 @@ def _faq_timing_subjects(faq: Faq) -> set[str]:
         "mentor_change" in subjects
     ):
         timing_subjects.add("mentor_change")
+    if re.search(r"\bquarterly\b", answer) and "payment" in subjects:
+        timing_subjects.add("payment")
     if re.search(r"\bwithin\s+\d+\s+days?\b", answer) and "refund" in subjects:
         timing_subjects.add("refund")
     if re.search(r"\breply\s+within\b", answer) and "coach_reply" in subjects:
@@ -607,13 +661,23 @@ def _duration_focus_terms(query: str, terms: set[str]) -> set[str]:
 def _explicit_actor(query: str) -> str | None:
     """Return an explicit grammatical actor stated by a capability question."""
     normalized = _normalized_words(query)
+    actor_names = {
+        "coach": "coach",
+        "coaches": "coach",
+        "student": "student",
+        "students": "student",
+        "parent": "parent",
+        "parents": "parent",
+        "mentor": "mentor",
+        "mentors": "mentor",
+    }
     match = re.search(
-        r"\b(?:can|may|will)\s+(?:a|an|the)?\s*"
-        r"(coach|student|parent|mentor)\b",
+        r"\b(?:can|may|will|does|do)\s+(?:a|an|the)?\s*"
+        r"(coach(?:es)?|student(?:s)?|parent(?:s)?|mentor(?:s)?)\b",
         normalized,
     )
     if match:
-        actor = match.group(1)
+        actor = actor_names[match.group(1)]
         if actor == "mentor" and re.search(r"\bmentor\s+change\s+take\b", normalized):
             return None
         return actor
@@ -623,24 +687,15 @@ def _explicit_actor(query: str) -> str | None:
         normalized,
     )
     if match:
-        return {
-            "students": "student",
-            "parents": "parent",
-            "coaches": "coach",
-            "mentors": "mentor",
-        }[match.group(1)]
+        return actor_names[match.group(1)]
     match = re.search(
         r"\b(students|parents|coaches|mentors)\s+"
-        r"(?:can|get|receive|log|reschedule|change)\b",
+        r"(?:can|may|will|do|does|update|updated|log|receive|get|"
+        r"reschedule|change|offer|contact|see|access)\b",
         normalized,
     )
     if match:
-        return {
-            "students": "student",
-            "parents": "parent",
-            "coaches": "coach",
-            "mentors": "mentor",
-        }[match.group(1)]
+        return actor_names[match.group(1)]
     return None
 
 
@@ -654,6 +709,8 @@ def _actor_conflicts(
     if actor is None:
         return False
     allowed_actors = {
+        "certificate": {"student"},
+        "coach_contact": {"coach", "mentor", "parent", "student"},
         "coach_reply": {"coach"},
         "count_session": {"parent", "student"},
         "escalation": set(),
@@ -662,6 +719,7 @@ def _actor_conflicts(
         "progress_report": {"parent"},
         "progress_update": {"coach"},
         "reschedule": {"parent", "student"},
+        "retention": {"coach"},
         "student_data": {"coach", "mentor", "parent", "student"},
         "workshop": set(),
     }
@@ -675,12 +733,19 @@ def _query_data_objects(query: str) -> set[str]:
     """Identify the object whose data is discussed in a privacy query."""
     normalized = _normalized_words(query)
     objects: set[str] = set()
-    for owner in ("coach", "mentor", "student"):
-        if re.search(rf"\b{owner}s?\s+data\b", normalized):
+    owners = ("coach", "mentor", "student", "parent")
+    for owner in owners:
+        if re.search(rf"\b{owner}s?\s+(?:s\s+)?data\b", normalized) or re.search(
+            rf"\bdata\s+of\s+(?:my|the|a|an|their|our)?\s*{owner}s?\b",
+            normalized,
+        ):
             objects.add(f"{owner}_data")
-    for owner in ("coach", "mentor"):
-        if re.search(rf"\b{owner}s?\s+privacy\b", normalized):
-            objects.add(f"{owner}_privacy")
+    for owner in owners:
+        if re.search(rf"\b{owner}s?\s+(?:s\s+)?privacy\b", normalized) or re.search(
+            rf"\bprivacy\s+of\s+(?:my|the|a|an|their|our)?\s*{owner}s?\b",
+            normalized,
+        ):
+            objects.add("student_data" if owner == "student" else f"{owner}_privacy")
     if not objects and re.search(
         r"\bstudents\b.*\b(?:see|visible)\b.*\bdata\b", normalized
     ):
@@ -691,6 +756,32 @@ def _query_data_objects(query: str) -> set[str]:
         and re.search(r"\b(?:access|see|visible)\b", normalized)
     ):
         objects.add("student_data")
+    if not objects and "data" in normalized:
+        owner_match = re.search(
+            r"\bdata\s+of\s+(?:my|the|a|an|their|our)?\s*([a-z0-9]+)\b",
+            normalized,
+        ) or re.search(r"\b([a-z0-9]+)s?\s+data\b", normalized)
+        if owner_match:
+            owner = owner_match.group(1)
+            ignored_owners = {
+                "a",
+                "an",
+                "my",
+                "our",
+                "that",
+                "the",
+                "their",
+                "these",
+                "this",
+                "those",
+                "what",
+                "when",
+                "where",
+                "which",
+                "whose",
+            }
+            if owner not in ignored_owners and owner not in owners:
+                objects.add("unknown_data")
     return objects
 
 
@@ -698,10 +789,17 @@ def _query_change_target(query: str) -> str | None:
     """Identify the object targeted by a change request."""
     normalized = _normalized_words(query)
     match = re.search(
-        r"\bchang(?:e|ing)\s+(?:my|the|a|an)?\s*(coach|mentor)\b",
+        r"\b(?:make\s+(?:a\s+)?changes?\s+to|changes?\s+to|chang(?:e|ing))\s+"
+        r"(?:my\s+|the\s+|a\s+|an\s+|their\s+)?"
+        r"(coach(?:es)?|mentors?)\b",
         normalized,
     )
-    return match.group(1) if match else None
+    if not match:
+        return None
+    target = match.group(1)
+    if target == "mentors":
+        return "multiple_mentors"
+    return "coach" if target == "coaches" else target
 
 
 def _faq_subject_actors(faq: Faq) -> dict[str, set[str]]:
@@ -713,6 +811,16 @@ def _faq_subject_actors(faq: Faq) -> dict[str, set[str]]:
         r"\beach\s+student\s+can\s+reschedule\b", answer
     ):
         actors["reschedule"] = {"student"}
+    if "mentor_change" in subjects and re.search(r"\bask your coach\b", answer):
+        actors["mentor_change"] = {"coach"}
+    if "retention" in subjects and re.search(r"\bcoaches may offer\b", answer):
+        actors["retention"] = {"coach"}
+    if "certificate" in subjects and re.search(
+        r"\bstudents who complete the year receive\b", answer
+    ):
+        actors["certificate"] = {"student"}
+    if "coach_contact" in subjects and re.search(r"\bmessage your coach\b", answer):
+        actors["coach_contact"] = {"coach"}
     if "progress_update" in subjects and re.search(
         r"\bcoaches\s+log\s+progress\b", answer
     ):
@@ -732,6 +840,42 @@ def _is_definition_query(query: str) -> bool:
     """Return whether a query asks for a source-defined subject."""
     normalized = _normalized_words(query)
     return normalized.startswith("what ") or normalized.startswith("which ")
+
+
+def _asks_refund_processing_duration(
+    query: str,
+    subjects: set[str],
+) -> bool:
+    """Distinguish refund processing time from source-backed eligibility windows."""
+    if "refund" not in subjects:
+        return False
+    normalized = _normalized_words(query)
+    if re.search(r"\b(?:process|processing)\b", normalized):
+        return True
+    if not re.search(r"\b(?:take|takes|taken)\b", normalized):
+        return False
+    return not re.search(
+        r"\b(?:before|deadline|have|period|until|wait|waiting|window)\b",
+        normalized,
+    )
+
+
+def _has_unsupported_cadence_binding(
+    query: str,
+    terms: set[str],
+) -> bool:
+    """Reject cadence or qualifier claims not bound to the source clause."""
+    normalized = _normalized_words(query)
+    has_checkin_cadence = bool(
+        re.search(r"\bafter\s+(?:each|every)\s+check[-\s]?in\b", normalized)
+    )
+    if has_checkin_cadence and ({"milestone", "roadmap"} & terms):
+        return True
+    return bool(
+        "progress" in terms
+        and "roadmap" in terms
+        and re.search(r"\bprogress\b.*\bon\s+(?:the\s+)?roadmap\b", normalized)
+    )
 
 
 def _mentions_notice(query: str) -> bool:
@@ -802,7 +946,9 @@ def search_faqs(faqs: list[Faq], query: str) -> list[Faq]:
     data_objects = _query_data_objects(query)
     if data_objects - {"student_data"}:
         return []
-    if _query_change_target(query) == "coach":
+    if _query_change_target(query) in {"coach", "multiple_mentors"}:
+        return []
+    if _has_unsupported_cadence_binding(query, all_query_terms):
         return []
 
     context_terms = all_query_terms & CONTEXT_TERMS
@@ -863,8 +1009,11 @@ def search_faqs(faqs: list[Faq], query: str) -> list[Faq]:
 
         if focus_terms and not focus_terms <= searchable_terms:
             continue
-        if definition_query and focus_terms and not focus_terms <= question_terms:
-            continue
+        if definition_query and focus_terms:
+            if not focus_terms <= (question_terms | answer_terms):
+                continue
+            if not focus_terms & question_terms:
+                continue
         if requires_schedule and "schedule" not in faq_intents:
             continue
         if requires_timing and "timing" not in faq_intents:
@@ -899,6 +1048,8 @@ def search_faqs(faqs: list[Faq], query: str) -> list[Faq]:
         ):
             continue
         if intent == "duration":
+            if _asks_refund_processing_duration(query, query_subjects):
+                continue
             if "reschedule" in query_subjects and not _mentions_notice(query):
                 continue
             if not (query_subjects & _faq_temporal_subjects(faq)):
