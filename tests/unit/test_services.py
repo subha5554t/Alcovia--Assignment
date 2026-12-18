@@ -11,6 +11,7 @@ from app.services.dates import (
 from app.services.faq_search import relevance_score, search_faqs
 from app.services.progress import progress_entries
 from app.services.sessions import session_response, sessions_for_student
+from app.store import get_store
 
 
 def test_canonical_datetime_uses_ist() -> None:
@@ -56,6 +57,14 @@ def test_faq_relevance_uses_meaningful_query_terms() -> None:
 
     assert relevance_score("how long is a mentor session", faq) == 1.0
     assert relevance_score("quantum telescope", faq) == 0.0
+
+
+def test_every_faq_question_retrieves_its_source_entry() -> None:
+    faqs = get_store().read_state().faqs
+
+    for faq in faqs:
+        result_ids = [result.faq_id for result in search_faqs(faqs, faq.question)]
+        assert faq.faq_id in result_ids
 
 
 def test_faq_search_ranks_score_then_recency() -> None:
