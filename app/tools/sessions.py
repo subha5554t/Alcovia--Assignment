@@ -44,13 +44,13 @@ def list_sessions(store: Store, caller: Caller, args: dict[str, Any]) -> dict[st
 TOOL = ToolDefinition(
     name="list_sessions",
     description=(
-        "List one authorized student's mentor sessions in chronological order. Use "
-        "for 'when is my next session' or session-history questions. Omit status for "
-        "all sessions, use upcoming for future scheduled sessions, and use past for "
-        "sessions that have started; both filters use the service reference time. Do "
-        "not use it for roadmap milestones or progress logs. Teen and parent callers "
-        "receive family summaries only; an assigned coach may also receive an "
-        "internal note. " + ERROR_RECOVERY
+        "List one authorized student's mentor sessions in chronological order. Pass a "
+        "student_id returned by list_students. Use for 'when is my next session' or "
+        "session-history questions. Omit status for all sessions, use upcoming for "
+        "future scheduled sessions, and use past for sessions that have started; both "
+        "filters use the service reference time. Do not use it for roadmap milestones "
+        "or progress logs. Teen and parent callers receive family summaries only; an "
+        "assigned coach may also receive an internal note. " + ERROR_RECOVERY
     ),
     args_model=ListSessionsArgs,
     handler=list_sessions,

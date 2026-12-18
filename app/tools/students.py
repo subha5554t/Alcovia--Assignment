@@ -55,9 +55,10 @@ TOOL = ToolDefinition(
     description=(
         "List the students the authenticated caller can act for. Use this first when "
         "the correct student_id is unknown or when the user asks which students they "
-        "can access. Do not use it to bypass student-scoped access. The optional name "
-        "filter is matched case-insensitively after access scoping and may return "
-        "multiple students; ask the user to choose if several match. " + ERROR_RECOVERY
+        "can access. Do not use it to bypass student-scoped access. Pass an optional "
+        "partial name to filter; matching is case-insensitive and occurs after access "
+        "scoping. The result may contain multiple students; ask the user to choose if "
+        "several match. " + ERROR_RECOVERY
     ),
     args_model=ListStudentsArgs,
     handler=list_students,

@@ -57,10 +57,11 @@ def get_progress(store: Store, caller: Caller, args: dict[str, Any]) -> dict[str
 TOOL = ToolDefinition(
     name="get_progress",
     description=(
-        "Get one authorized student's dated progress entries. Use for progress-log "
-        "questions, not roadmap milestones or session summaries. The optional from "
-        "and to arguments are inclusive YYYY-MM-DD dates; omit both for all entries. "
-        "Entries are returned oldest first. " + ERROR_RECOVERY
+        "Get one authorized student's dated progress entries. Pass a student_id "
+        "returned by list_students. Use for progress-log questions, not roadmap "
+        "milestones or session summaries. The optional from and to arguments are "
+        "inclusive YYYY-MM-DD dates; omit both for all entries. Entries are returned "
+        "oldest first. " + ERROR_RECOVERY
     ),
     args_model=GetProgressArgs,
     handler=get_progress,

@@ -55,9 +55,10 @@ TOOL = ToolDefinition(
     name="search_faqs",
     description=(
         "Search programme FAQs for general guidance such as sessions, refunds, "
-        "workshops, or programme rules. Use this for general programme questions, "
-        "not for private student records. Results include last_updated, and "
-        "conflicting FAQs may both appear; explain the conflict rather than choosing "
+        "workshops, or programme rules. Pass a concise natural-language query. Use "
+        "this for general programme questions, not for private student records. "
+        "Results include updated_at, and conflicting FAQs may both appear; explain "
+        "the conflict rather than choosing "
         "an unsupported answer. Internal operational FAQs are visible only to "
         "coaches. Do not use this to record feedback. " + ERROR_RECOVERY
     ),

@@ -35,9 +35,9 @@ TOOL = ToolDefinition(
     name="get_roadmap",
     description=(
         "Get one authorized student's roadmap goals and milestones, including status "
-        "and due date. Use for questions about roadmap goals or milestone completion. "
-        "Do not use it for mentor sessions or dated progress-log entries. "
-        + ERROR_RECOVERY
+        "and due date. Pass a student_id returned by list_students. Use for questions "
+        "about roadmap goals or milestone completion. Do not use it for mentor "
+        "sessions or dated progress-log entries. " + ERROR_RECOVERY
     ),
     args_model=GetRoadmapArgs,
     handler=get_roadmap,

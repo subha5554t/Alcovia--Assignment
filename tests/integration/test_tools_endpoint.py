@@ -37,6 +37,23 @@ def test_every_tool_has_a_model_facing_description(client: TestClient) -> None:
         assert "needs_clarification" in description
 
 
+def test_descriptions_use_the_actual_faq_field_name(client: TestClient) -> None:
+    tools = {tool["name"]: tool for tool in client.get("/tools").json()["tools"]}
+
+    assert "updated_at" in tools["search_faqs"]["description"]
+    assert "last_updated" not in tools["search_faqs"]["description"]
+
+
+def test_action_descriptions_state_which_roles_may_call_them(
+    client: TestClient,
+) -> None:
+    tools = {tool["name"]: tool for tool in client.get("/tools").json()["tools"]}
+
+    assert "Only a teen or linked parent" in tools["reschedule_session"]["description"]
+    assert "Only a teen or linked parent" in tools["escalate_to_coach"]["description"]
+    assert "Any authorized teen" in tools["log_feedback"]["description"]
+
+
 def test_every_tool_schema_is_strict_and_non_empty(client: TestClient) -> None:
     tools = client.get("/tools").json()["tools"]
 
