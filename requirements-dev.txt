@@ -1,6 +1,6 @@
 -r requirements.txt
 
-httpx==0.29.0
+httpx2==2.18.1
 hypothesis==6.177.1
 locust==2.48.0
 mypy==2.5.0
