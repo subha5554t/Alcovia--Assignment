@@ -1,0 +1,45 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python caches and build output
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Tool caches and reports
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+reports/
+loadtests/reports/
+*.csv
+*.log
+
+# Runtime state and secrets
+actions_log.jsonl
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets*
+
+# Local planning and editor files
+.agent/
+AGENTS.md
+opencode.json
+.opencode/
+notes/
+scratch/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
