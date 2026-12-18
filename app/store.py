@@ -8,6 +8,7 @@ import os
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, TypeVar
@@ -74,6 +75,10 @@ class Store:
     def action_log_path(self) -> Path:
         """Return the path of the runtime action log."""
         return self._action_log_path
+
+    def now(self) -> datetime:
+        """Return the fixed reference time used for business decisions."""
+        return self._clock.now()
 
     def read_state(self) -> StoreState:
         """Return the current state under the store lock."""

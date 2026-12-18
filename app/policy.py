@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.errors import Forbidden
-from app.models import Role, Student, normalize_identifier
+from app.models import Faq, Role, Student, normalize_identifier
 from app.store import StoreState
 
 IDENTITY_FORBIDDEN_MESSAGE = "The caller identity or role is not authorized."
@@ -86,6 +86,13 @@ def require_session_access(state: StoreState, caller: Caller, session_id: str) -
 def can_view_internal(caller: Caller) -> bool:
     """Return whether the caller may see coach-only operational content."""
     return caller.role == "coach"
+
+
+def visible_faqs(state: StoreState, caller: Caller) -> list[Faq]:
+    """Return FAQs allowed for the caller's audience."""
+    return [
+        faq for faq in state.faqs if faq.audience == "all" or can_view_internal(caller)
+    ]
 
 
 def can_reschedule(caller: Caller) -> bool:

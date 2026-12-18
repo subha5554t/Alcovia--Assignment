@@ -12,8 +12,10 @@ from app.models import Role
 from app.policy import resolve_caller
 from app.registry import TOOL_REGISTRY, get_tool
 from app.store import get_store
+from app.tools import register_all_tools
 
 router = APIRouter()
+register_all_tools()
 
 
 class ToolRequest(BaseModel):
