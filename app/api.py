@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.errors import NotFound
 from app.models import Role
@@ -24,9 +24,18 @@ class ToolRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    caller_id: str
+    caller_id: str = Field(max_length=64)
     role: Role
     args: dict[str, Any]
+
+    @field_validator("args")
+    @classmethod
+    def limit_argument_container(cls, value: dict[str, Any]) -> dict[str, Any]:
+        if len(value) > 20:
+            raise ValueError("too many arguments")
+        if any(len(key) > 64 for key in value):
+            raise ValueError("argument name is too long")
+        return value
 
 
 @router.post("/tools/{tool_name}")
