@@ -1,0 +1,66 @@
+"""HTTP routes for tool calls, discovery, reset, and health."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter
+from pydantic import BaseModel, ConfigDict
+
+from app.errors import NotFound
+from app.models import Role
+from app.policy import resolve_caller
+from app.registry import TOOL_REGISTRY, get_tool
+from app.store import get_store
+
+router = APIRouter()
+
+
+class ToolRequest(BaseModel):
+    """Strict outer envelope accepted by every tool."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    caller_id: str
+    role: Role
+    args: dict[str, Any]
+
+
+@router.post("/tools/{tool_name}")
+def call_tool(tool_name: str, payload: ToolRequest) -> dict[str, Any]:
+    """Validate and dispatch one assistant tool call."""
+    definition = get_tool(tool_name)
+    if definition is None:
+        raise NotFound("The requested tool does not exist.")
+    store = get_store()
+    caller = resolve_caller(store.read_state(), payload.caller_id, payload.role)
+    data = definition.handler(store, caller, payload.args)
+    return {"ok": True, "data": data}
+
+
+@router.get("/tools")
+def list_tools() -> dict[str, Any]:
+    """Return model-facing metadata for every registered tool."""
+    return {
+        "tools": [
+            {
+                "name": definition.name,
+                "description": definition.description,
+                "input_schema": definition.input_schema,
+            }
+            for definition in TOOL_REGISTRY.values()
+        ]
+    }
+
+
+@router.post("/reset")
+def reset_service() -> dict[str, bool]:
+    """Restore pristine data and clear the runtime action log."""
+    get_store().reset()
+    return {"ok": True}
+
+
+@router.get("/health")
+def health() -> dict[str, bool]:
+    """Report that the service is ready to accept tool calls."""
+    return {"ok": True}
